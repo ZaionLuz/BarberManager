@@ -7,6 +7,7 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -54,14 +55,12 @@ public class ClienteController {
     private void salvarCliente() {
         try {
             if (clienteEmEdicao != null) {
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Edição Pendente no DAO",
-                        "O formulário já carregou o cliente ID " + clienteEmEdicao.getId()
-                                + ". Falta apenas a dupla adicionar o método atualizar(Cliente) no ClienteDAO.");
-                return;
+                clienteService.atualizarCliente(clienteEmEdicao.getId(), txtNome.getText(), txtTelefone.getText());
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Cliente atualizado com sucesso!");
+            } else {
+                clienteService.cadastrarCliente(txtNome.getText(), txtTelefone.getText());
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Cliente cadastrado com sucesso!");
             }
-
-            clienteService.cadastrarCliente(txtNome.getText(), txtTelefone.getText());
-            mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Cliente cadastrado com sucesso!");
             limparCampos();
             carregarClientes();
         } catch (Exception e) {
@@ -100,9 +99,20 @@ public class ClienteController {
             mostrarAlerta(Alert.AlertType.WARNING, "Atenção", "Selecione um cliente na tabela para excluir.");
             return;
         }
-        mostrarAlerta(Alert.AlertType.INFORMATION, "Exclusão Pendente no DAO",
-                "Cliente selecionado: " + selecionado.getNome() + " (ID " + selecionado.getId() + ").\n"
-                        + "Peça para sua dupla adicionar o método excluir(int id) no ClienteDAO para ativar esta ação.");
+        Alert confirmacao = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmacao.setTitle("Confirmar exclusão");
+        confirmacao.setHeaderText(null);
+        confirmacao.setContentText("Deseja realmente excluir o cliente " + selecionado.getNome() + "?");
+        if (confirmacao.showAndWait().filter(r -> r == ButtonType.OK).isEmpty()) {
+            return;
+        }
+        try {
+            clienteService.excluirCliente(selecionado.getId());
+            limparCampos();
+            carregarClientes();
+        } catch (Exception e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", e.getMessage());
+        }
     }
 
     @FXML

@@ -1,0 +1,159 @@
+package com.barbermanager.service;
+
+import com.barbermanager.dao.AgendamentoDAO;
+import com.barbermanager.dao.DAOFactory;
+import com.barbermanager.exception.PersistenciaException;
+import com.barbermanager.exception.RegraNegocioException;
+import com.barbermanager.model.Agendamento;
+import com.barbermanager.model.Barbeiro;
+import com.barbermanager.model.Cliente;
+import com.barbermanager.model.Servico;
+import com.barbermanager.model.StatusAgendamento;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
+/**
+ * Regras de negócio de Agendamento:
+ *  - cliente, barbeiro, serviço e data/hora obrigatórios;
+ *  - barbeiro precisa estar ativo;
+ *  - não pode agendar no passado;
+ *  - a barbearia funciona de segunda a sábado, das 08:00 às 20:00,
+ *    e o serviço inteiro precisa caber nesse horário;
+ *  - o barbeiro não pode ter dois agendamentos ativos no mesmo horário
+ *    (considerando a duração de cada serviço);
+ *  - só agendamentos com status AGENDADO podem ser editados, cancelados ou concluídos;
+ *  - não pode concluir um atendimento que ainda não começou.
+ */
+public class AgendamentoService {
+
+    public static final LocalTime ABERTURA = LocalTime.of(8, 0);
+    public static final LocalTime FECHAMENTO = LocalTime.of(20, 0);
+
+    private final AgendamentoDAO agendamentoDAO = DAOFactory.criarAgendamentoDAO();
+
+    public Agendamento agendar(Cliente cliente, Barbeiro barbeiro, Servico servico,
+                               LocalDateTime dataHora, String observacao)
+            throws RegraNegocioException, PersistenciaException {
+        Agendamento agendamento = new Agendamento(cliente, barbeiro, servico, dataHora);
+        agendamento.setObservacao(limpar(observacao));
+        validar(agendamento);
+        agendamentoDAO.inserir(agendamento);
+        return agendamento;
+    }
+
+    /** Atalho para telas com DatePicker + campo/ComboBox de horário. */
+    public Agendamento agendar(Cliente cliente, Barbeiro barbeiro, Servico servico,
+                               LocalDate data, LocalTime hora, String observacao)
+            throws RegraNegocioException, PersistenciaException {
+        if (data == null || hora == null) {
+            throw new RegraNegocioException("Informe a data e o horário do agendamento.");
+        }
+        return agendar(cliente, barbeiro, servico, LocalDateTime.of(data, hora), observacao);
+    }
+
+    public void reagendar(int id, Cliente cliente, Barbeiro barbeiro, Servico servico,
+                          LocalDateTime dataHora, String observacao)
+            throws RegraNegocioException, PersistenciaException {
+        Agendamento agendamento = buscarPorId(id);
+        exigirStatusAgendado(agendamento, "editar");
+        agendamento.setCliente(cliente);
+        agendamento.setBarbeiro(barbeiro);
+        agendamento.setServico(servico);
+        agendamento.setDataHora(dataHora);
+        agendamento.setObservacao(limpar(observacao));
+        validar(agendamento);
+        agendamentoDAO.atualizar(agendamento);
+    }
+
+    public void cancelar(int id) throws RegraNegocioException, PersistenciaException {
+        Agendamento agendamento = buscarPorId(id);
+        exigirStatusAgendado(agendamento, "cancelar");
+        agendamentoDAO.atualizarStatus(id, StatusAgendamento.CANCELADO);
+    }
+
+    public void concluir(int id) throws RegraNegocioException, PersistenciaException {
+        Agendamento agendamento = buscarPorId(id);
+        exigirStatusAgendado(agendamento, "concluir");
+        if (agendamento.getDataHora().isAfter(LocalDateTime.now())) {
+            throw new RegraNegocioException("Não é possível concluir um atendimento que ainda não começou.");
+        }
+        agendamentoDAO.atualizarStatus(id, StatusAgendamento.CONCLUIDO);
+    }
+
+    public void excluir(int id) throws PersistenciaException {
+        agendamentoDAO.excluir(id);
+    }
+
+    public Agendamento buscarPorId(int id) throws RegraNegocioException, PersistenciaException {
+        return agendamentoDAO.buscarPorId(id)
+                .orElseThrow(() -> new RegraNegocioException("Agendamento não encontrado (id " + id + ")."));
+    }
+
+    public List<Agendamento> listarAgendamentos() throws PersistenciaException {
+        return agendamentoDAO.listarTodos();
+    }
+
+    public List<Agendamento> listarPorData(LocalDate data) throws PersistenciaException {
+        return agendamentoDAO.listarPorData(data == null ? LocalDate.now() : data);
+    }
+
+    public List<Agendamento> listarPorBarbeiro(int barbeiroId) throws PersistenciaException {
+        return agendamentoDAO.listarPorBarbeiro(barbeiroId);
+    }
+
+    // ---------------------------------------------------------------------
+
+    private void validar(Agendamento a) throws RegraNegocioException, PersistenciaException {
+        if (a.getCliente() == null || a.getCliente().isNovo()) {
+            throw new RegraNegocioException("Selecione o cliente.");
+        }
+        if (a.getBarbeiro() == null || a.getBarbeiro().isNovo()) {
+            throw new RegraNegocioException("Selecione o barbeiro.");
+        }
+        if (a.getServico() == null || a.getServico().isNovo()) {
+            throw new RegraNegocioException("Selecione o serviço.");
+        }
+        if (a.getDataHora() == null) {
+            throw new RegraNegocioException("Informe a data e o horário do agendamento.");
+        }
+        if (!a.getBarbeiro().isAtivo()) {
+            throw new RegraNegocioException("O barbeiro " + a.getBarbeiro().getNome() + " está inativo.");
+        }
+
+        LocalDateTime inicio = a.getDataHora().withSecond(0).withNano(0);
+        a.setDataHora(inicio);
+        LocalDateTime fim = a.getDataHoraFim();
+
+        if (inicio.isBefore(LocalDateTime.now())) {
+            throw new RegraNegocioException("Não é possível agendar em uma data/horário que já passou.");
+        }
+        if (inicio.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            throw new RegraNegocioException("A barbearia não abre aos domingos.");
+        }
+        if (inicio.toLocalTime().isBefore(ABERTURA)
+                || !fim.toLocalDate().equals(inicio.toLocalDate())
+                || fim.toLocalTime().isAfter(FECHAMENTO)) {
+            throw new RegraNegocioException("O atendimento precisa acontecer entre " + ABERTURA + " e "
+                    + FECHAMENTO + ". Este serviço dura " + a.getServico().getDuracaoMinutos() + " minutos.");
+        }
+        if (agendamentoDAO.existeConflito(a.getBarbeiro().getId(), inicio, fim, a.getId())) {
+            throw new RegraNegocioException("O barbeiro " + a.getBarbeiro().getNome()
+                    + " já possui um agendamento nesse horário.");
+        }
+    }
+
+    private void exigirStatusAgendado(Agendamento a, String acao) throws RegraNegocioException {
+        if (a.getStatus() != StatusAgendamento.AGENDADO) {
+            throw new RegraNegocioException("Não é possível " + acao + " um agendamento com status \""
+                    + a.getStatus().getRotulo() + "\".");
+        }
+    }
+
+    private static String limpar(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+}
