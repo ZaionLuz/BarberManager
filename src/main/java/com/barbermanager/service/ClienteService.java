@@ -1,36 +1,84 @@
 package com.barbermanager.service;
 
+import com.barbermanager.dao.AgendamentoDAO;
 import com.barbermanager.dao.ClienteDAO;
+import com.barbermanager.dao.DAOFactory;
+import com.barbermanager.exception.PersistenciaException;
+import com.barbermanager.exception.RegraNegocioException;
 import com.barbermanager.model.Cliente;
 
-import java.sql.SQLException;
 import java.util.List;
 
+/**
+ * Regras de negócio de Cliente:
+ *  - nome obrigatório (3 a 100 caracteres);
+ *  - telefone obrigatório, com DDD (10 ou 11 dígitos), salvo só com números e sem repetir;
+ *  - e-mail opcional, mas com formato válido;
+ *  - não pode excluir cliente que tenha agendamentos.
+ */
 public class ClienteService {
 
-    private final ClienteDAO clienteDAO = new ClienteDAO();
+    private final ClienteDAO clienteDAO = DAOFactory.criarClienteDAO();
+    private final AgendamentoDAO agendamentoDAO = DAOFactory.criarAgendamentoDAO();
 
-    public void cadastrarCliente(String nome, String telefone) throws Exception {
-        if (nome == null || nome.trim().isEmpty()) {
-            throw new IllegalArgumentException("O nome do cliente é obrigatório.");
-        }
-        if (telefone == null || telefone.trim().isEmpty()) {
-            throw new IllegalArgumentException("O telefone do cliente é obrigatório.");
-        }
-
-        Cliente cliente = new Cliente(nome.trim(), telefone.trim());
-        try {
-            clienteDAO.cadastrar(cliente);
-        } catch (SQLException e) {
-            throw new Exception("Erro ao salvar cliente no banco de dados: " + e.getMessage(), e);
-        }
+    public Cliente cadastrarCliente(String nome, String telefone) throws RegraNegocioException, PersistenciaException {
+        return cadastrarCliente(nome, telefone, null);
     }
 
-    public List<Cliente> listarClientes() throws Exception {
-        try {
-            return clienteDAO.listar();
-        } catch (SQLException e) {
-            throw new Exception("Erro ao buscar clientes no banco de dados: " + e.getMessage(), e);
+    public Cliente cadastrarCliente(String nome, String telefone, String email)
+            throws RegraNegocioException, PersistenciaException {
+        Cliente cliente = new Cliente();
+        preencherValidando(cliente, nome, telefone, email);
+        clienteDAO.inserir(cliente);
+        return cliente;
+    }
+
+    public void atualizarCliente(int id, String nome, String telefone)
+            throws RegraNegocioException, PersistenciaException {
+        atualizarCliente(id, nome, telefone, null);
+    }
+
+    public void atualizarCliente(int id, String nome, String telefone, String email)
+            throws RegraNegocioException, PersistenciaException {
+        Cliente cliente = buscarPorId(id);
+        preencherValidando(cliente, nome, telefone, email);
+        clienteDAO.atualizar(cliente);
+    }
+
+    public void excluirCliente(int id) throws RegraNegocioException, PersistenciaException {
+        if (agendamentoDAO.existePorCliente(id)) {
+            throw new RegraNegocioException(
+                    "Este cliente possui agendamentos registrados e não pode ser excluído.");
         }
+        clienteDAO.excluir(id);
+    }
+
+    public Cliente buscarPorId(int id) throws RegraNegocioException, PersistenciaException {
+        return clienteDAO.buscarPorId(id)
+                .orElseThrow(() -> new RegraNegocioException("Cliente não encontrado (id " + id + ")."));
+    }
+
+    public List<Cliente> listarClientes() throws PersistenciaException {
+        return clienteDAO.listarTodos();
+    }
+
+    public List<Cliente> buscarPorNome(String trecho) throws PersistenciaException {
+        if (trecho == null || trecho.isBlank()) return listarClientes();
+        return clienteDAO.buscarPorNome(trecho.trim());
+    }
+
+    private void preencherValidando(Cliente cliente, String nome, String telefone, String email)
+            throws RegraNegocioException, PersistenciaException {
+        String nomeOk = Validador.nome(nome, "Nome");
+        String telefoneOk = Validador.telefone(telefone);
+        String emailOk = Validador.emailOpcional(email);
+
+        if (clienteDAO.existeTelefone(telefoneOk, cliente.getId())) {
+            throw new RegraNegocioException("Já existe um cliente cadastrado com este telefone.");
+        }
+
+        cliente.setNome(nomeOk);
+        cliente.setTelefone(telefoneOk);
+        cliente.setEmail(emailOk);
     }
 }
