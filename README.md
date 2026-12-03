@@ -126,4 +126,4 @@ Requisitos: **JDK 21**, **Maven** e **MySQL 8+**.
 ## Equipe
 
 - **Zaion Araújo** ([@ZaionLuz](https://github.com/ZaionLuz)): telas em JavaFX, integração entre as camadas e organização do projeto.
-- **Guilherme**: camada de persistência e regras de negócio.
+- **Guilherme** ([@zeguii](https://github.com/zeguii)): camada de persistência e regras de negócio.
