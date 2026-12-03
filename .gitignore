@@ -47,3 +47,7 @@ application-local.properties
 # Arquivos temporários
 *.log
 Thumbs.db
+# IDE
+.idea/
+*.iml
+.vscode/
