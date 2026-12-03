@@ -1,47 +1,106 @@
-# BarberManager
+<p align="center">
+  <img src="docs/banner.svg" alt="BarberManager: controle de clientes, barbeiros, serviços e agendamentos em um só lugar." width="100%" />
+</p>
 
-Aplicativo desktop para gestão de barbearia, feito em **Java 21 com JavaFX**. Projeto da disciplina de Linguagem de Programação 2 (LP2).
+Aplicativo desktop para gestão de barbearia, feito em **Java 21 com JavaFX** e **MySQL**. Projeto da disciplina de Linguagem de Programação 2 (LP2).
 
-## O que o projeto faz
+## O que o sistema faz
 
-- Cadastro e listagem de clientes (nome e telefone)
-- Tela principal com navegação e um painel (dashboard)
-- Persistência em banco **MySQL** via JDBC
+| Módulo | O que permite |
+| --- | --- |
+| **Clientes** | Cadastrar, editar e excluir clientes, com telefone (DDD incluso) único e e-mail opcional |
+| **Barbeiros** | Cadastrar profissionais e especialidades, e **ativar ou inativar** quem atende |
+| **Serviços** | Montar o catálogo com preço e duração de cada serviço |
+| **Agendamentos** | Agendar atendimentos, cancelar, concluir e acompanhar os agendados ativos |
 
-## Tecnologias
+O sistema abre numa tela inicial e segue para um painel administrativo com a navegação entre os quatro módulos.
 
-Java 21 · JavaFX (controls e FXML) · Maven · MySQL (`mysql-connector-j` 8.4)
+## Regras de negócio
+
+As regras ficam na camada de serviço e valem para qualquer tela que use o sistema:
+
+- **Agendamento:** a barbearia funciona de segunda a sábado, das 08:00 às 20:00, e o serviço inteiro precisa caber nesse horário. Não dá para agendar no passado, nem com barbeiro inativo, nem em horário que se choque com outro atendimento do mesmo barbeiro (a duração de cada serviço entra na conta).
+- **Status:** só agendamentos `AGENDADO` podem ser editados, cancelados ou concluídos, e um atendimento que ainda não começou não pode ser concluído.
+- **Clientes:** nome de 3 a 100 caracteres, telefone com 10 ou 11 dígitos sem repetição e e-mail opcional com formato válido.
+- **Serviços:** nome único, preço maior que zero (aceita `35`, `35,50` ou `35.50`) e duração entre 5 e 240 minutos.
+- **Integridade:** cliente ou serviço que já tem agendamentos não é excluído, e barbeiro com histórico é **inativado** em vez de apagado, para preservar o histórico.
 
 ## Arquitetura
 
-O código é separado em camadas:
+O projeto é organizado em camadas, cada uma com uma responsabilidade:
 
-| Camada | Pasta | Responsabilidade |
-| --- | --- | --- |
-| Telas | `src/main/resources/view/*.fxml` | Layout das telas em FXML |
-| Controller | `com/barbermanager/controller` | Recebe as ações da interface |
-| Service | `com/barbermanager/service` | Regras de negócio |
-| DAO | `com/barbermanager/dao` | Acesso ao banco (`ClienteDAO`) |
-| Database | `com/barbermanager/database` | Conexão (`ConnectionFactory`) e testes manuais de conexão e listagem |
-| Model | `model` | Entidade `Cliente` |
+<p align="center">
+  <img src="docs/arquitetura.svg" alt="Fluxo em camadas: telas FXML, controllers, services, DAOs com JDBC e banco MySQL." width="100%" />
+</p>
+
+```text
+BarberManager
+├── database/barbermanager.sql     # tabelas e dados de exemplo
+├── docs/                          # imagens deste README
+├── pom.xml
+└── src/main
+    ├── java/com/barbermanager
+    │   ├── Main.java · MainApp.java   # inicialização da aplicação
+    │   ├── controller/                # ações das telas
+    │   ├── service/                   # regras de negócio e validações
+    │   ├── dao/ (+ jdbc/)             # interfaces e implementação JDBC
+    │   ├── database/                  # ConnectionFactory
+    │   ├── model/                     # entidades
+    │   └── exception/                 # exceções de domínio
+    └── resources/view/                # telas em FXML
+```
+
+## Modelo de dados
+
+```mermaid
+erDiagram
+    CLIENTE ||--o{ AGENDAMENTO : faz
+    BARBEIRO ||--o{ AGENDAMENTO : atende
+    SERVICO ||--o{ AGENDAMENTO : "é realizado em"
+
+    CLIENTE {
+        int id PK
+        varchar nome
+        varchar telefone UK
+        varchar email
+    }
+    BARBEIRO {
+        int id PK
+        varchar nome
+        varchar telefone
+        varchar especialidade
+        boolean ativo
+    }
+    SERVICO {
+        int id PK
+        varchar nome UK
+        decimal preco
+        int duracao_minutos
+    }
+    AGENDAMENTO {
+        int id PK
+        int cliente_id FK
+        int barbeiro_id FK
+        int servico_id FK
+        datetime data_hora
+        enum status
+        varchar observacao
+    }
+```
+
+O script [`database/barbermanager.sql`](database/barbermanager.sql) cria as tabelas, com chaves estrangeiras, restrições e índices, e já insere clientes, barbeiros, serviços e agendamentos de exemplo.
 
 ## Como rodar
 
-Requisitos: **JDK 21**, **Maven** e um servidor **MySQL** local.
+Requisitos: **JDK 21**, **Maven** e **MySQL 8+**.
 
-1. Crie o banco e a tabela (esquema mínimo usado pelo `ClienteDAO`):
+1. Crie o banco com os dados de exemplo (o script **recria o banco do zero**, apagando o que já existir com esse nome):
 
-   ```sql
-   CREATE DATABASE barbermanager;
-   USE barbermanager;
-   CREATE TABLE cliente (
-     id INT AUTO_INCREMENT PRIMARY KEY,
-     nome VARCHAR(100) NOT NULL,
-     telefone VARCHAR(20)
-   );
+   ```bash
+   mysql -u root -p < database/barbermanager.sql
    ```
 
-2. Informe a senha do MySQL por variável de ambiente. A conexão usa `localhost:3306`, o banco `barbermanager` e o usuário `root`, e a senha não fica no código:
+2. A conexão usa `localhost:3306`, o banco `barbermanager` e o usuário `root` com senha vazia. Para mudar, defina as variáveis de ambiente `DB_URL`, `DB_USER` e `DB_PASSWORD`. Por exemplo, a senha:
 
    ```bash
    export DB_PASSWORD="sua_senha"          # Linux/macOS
@@ -54,6 +113,17 @@ Requisitos: **JDK 21**, **Maven** e um servidor **MySQL** local.
    mvn javafx:run
    ```
 
-## Autor
+## Tecnologias
 
-Zaion Araújo · [github.com/ZaionLuz](https://github.com/ZaionLuz)
+| | |
+| --- | --- |
+| Linguagem | Java 21 |
+| Interface | JavaFX 21 (controles e FXML) |
+| Banco de dados | MySQL 8, com `mysql-connector-j` 8.4 e JDBC |
+| Build | Maven |
+| Padrões | MVC em camadas, DAO e Factory (`DAOFactory`) |
+
+## Equipe
+
+- **Zaion Araújo** ([@ZaionLuz](https://github.com/ZaionLuz)): telas em JavaFX, integração entre as camadas e organização do projeto.
+- **Guilherme**: camada de persistência e regras de negócio.
