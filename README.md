@@ -41,7 +41,7 @@ BarberManager
 ├── pom.xml
 └── src/main
     ├── java/com/barbermanager
-    │   ├── Main.java · MainApp.java   # inicialização da aplicação
+    │   ├── MainApp.java               # inicialização da aplicação (único ponto de entrada)
     │   ├── controller/                # ações das telas
     │   ├── service/                   # regras de negócio e validações
     │   ├── dao/ (+ jdbc/)             # interfaces e implementação JDBC
