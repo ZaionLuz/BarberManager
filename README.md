@@ -35,7 +35,8 @@ O projeto é organizado em camadas, cada uma com uma responsabilidade:
 
 ```text
 BarberManager
-├── database/barbermanager.sql     # tabelas e dados de exemplo
+├── database/barbermanager.sql     # estrutura das tabelas (seguro: nunca apaga dados)
+├── database/dados-exemplo.sql     # dados de exemplo (só entram se as tabelas estiverem vazias)
 ├── docs/                          # imagens deste README
 ├── pom.xml
 └── src/main
@@ -88,16 +89,17 @@ erDiagram
     }
 ```
 
-O script [`database/barbermanager.sql`](database/barbermanager.sql) cria as tabelas, com chaves estrangeiras, restrições e índices, e já insere clientes, barbeiros, serviços e agendamentos de exemplo.
+O script [`database/barbermanager.sql`](database/barbermanager.sql) cria as tabelas, com chaves estrangeiras, restrições e índices. Ele só cria o que ainda não existe, então pode ser executado quantas vezes quiser sem perder dados. O script [`database/dados-exemplo.sql`](database/dados-exemplo.sql) é opcional e carrega clientes, barbeiros, serviços e agendamentos de exemplo, apenas nas tabelas que estiverem vazias.
 
 ## Como rodar
 
 Requisitos: **JDK 21**, **Maven** e **MySQL 8+**.
 
-1. Crie o banco com os dados de exemplo (o script **recria o banco do zero**, apagando o que já existir com esse nome):
+1. Crie o banco e, se quiser, carregue os dados de exemplo (nenhum dos scripts apaga dados existentes):
 
    ```bash
    mysql -u root -p < database/barbermanager.sql
+   mysql -u root -p < database/dados-exemplo.sql   # opcional
    ```
 
 2. A conexão usa `localhost:3306`, o banco `barbermanager` e o usuário `root` com senha vazia. Para mudar, defina as variáveis de ambiente `DB_URL`, `DB_USER` e `DB_PASSWORD`. Por exemplo, a senha:
@@ -113,6 +115,20 @@ Requisitos: **JDK 21**, **Maven** e **MySQL 8+**.
    mvn javafx:run
    ```
 
+## Testes
+
+As regras de negócio (validações, conflito de horário, horário de funcionamento, status dos agendamentos, exclusões protegidas) têm testes automatizados com JUnit 5. Eles usam DAOs em memória, então não precisam de MySQL:
+
+```bash
+mvn test
+```
+
+## Tratamento de erros
+
+- Erros esperados (dado inválido, horário ocupado, registro em uso) viram mensagens claras para o usuário, sem detalhes técnicos de SQL.
+- Falhas inesperadas e detalhes técnicos de banco vão para o log; a tela mostra uma mensagem genérica.
+- Todo acesso ao banco roda em segundo plano, com o botão bloqueado durante a operação, então a janela não congela se o MySQL estiver lento ou desligado (a conexão desiste em 5 segundos).
+
 ## Tecnologias
 
 | | |
@@ -120,7 +136,7 @@ Requisitos: **JDK 21**, **Maven** e **MySQL 8+**.
 | Linguagem | Java 21 |
 | Interface | JavaFX 21 (controles e FXML) |
 | Banco de dados | MySQL 8, com `mysql-connector-j` 8.4 e JDBC |
-| Build | Maven |
+| Build e testes | Maven e JUnit 5 |
 | Padrões | MVC em camadas, DAO e Factory (`DAOFactory`) |
 
 ## Equipe
