@@ -76,6 +76,17 @@
                                   -fx-background-radius: 6;
                                   -fx-padding: 10;"/>
             </VBox>
+            <VBox spacing="6" prefWidth="250">
+                <Label text="E-mail (opcional)" style="-fx-text-fill: #BDBDBD; -fx-font-size: 12px;"/>
+                <TextField fx:id="txtEmail" promptText="Ex: joao@email.com"
+                           style="-fx-background-color: #212121;
+                                  -fx-text-fill: white;
+                                  -fx-prompt-text-fill: #666666;
+                                  -fx-border-color: #323232;
+                                  -fx-border-radius: 6;
+                                  -fx-background-radius: 6;
+                                  -fx-padding: 10;"/>
+            </VBox>
         </HBox>
 
         <HBox spacing="10" alignment="CENTER_RIGHT">
@@ -87,7 +98,7 @@
                            -fx-background-radius: 6;
                            -fx-padding: 9 18;
                            -fx-cursor: hand;"/>
-            <Button text="Salvar Cliente" onAction="#salvarCliente"
+            <Button fx:id="btnSalvar" text="Salvar Cliente" onAction="#salvarCliente"
                     style="-fx-background-color: #D4A54C;
                            -fx-text-fill: #141414;
                            -fx-font-weight: bold;
@@ -109,7 +120,7 @@
             <Label text="Clientes Cadastrados"
                    style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #EAEAEA;"/>
 
-            <TextField fx:id="txtBusca" promptText="Pesquisar por nome ou telefone..." HBox.hgrow="ALWAYS"
+            <TextField fx:id="txtBusca" promptText="Pesquisar por nome, telefone ou e-mail..." HBox.hgrow="ALWAYS"
                        style="-fx-background-color: #212121;
                               -fx-text-fill: white;
                               -fx-prompt-text-fill: #666666;
@@ -136,6 +147,7 @@
                 <TableColumn fx:id="colId" text="ID" minWidth="70" maxWidth="90"/>
                 <TableColumn fx:id="colNome" text="Nome Completo"/>
                 <TableColumn fx:id="colTelefone" text="Telefone / WhatsApp"/>
+                <TableColumn fx:id="colEmail" text="E-mail"/>
             </columns>
         </TableView>
 

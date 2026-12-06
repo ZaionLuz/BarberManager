@@ -15,6 +15,7 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
@@ -33,6 +34,11 @@ import java.util.List;
 
 public class AgendamentoController {
 
+    /** Tudo que a tela precisa do banco, carregado de uma vez em segundo plano. */
+    private record Dados(List<Cliente> clientes, List<Barbeiro> barbeiros,
+                         List<Servico> servicos, List<Agendamento> agendamentos) {
+    }
+
     private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("H:mm");
 
     @FXML private ComboBox<Cliente> cbCliente;
@@ -41,6 +47,7 @@ public class AgendamentoController {
     @FXML private DatePicker dpData;
     @FXML private TextField txtHora;
     @FXML private TextField txtObservacao;
+    @FXML private Button btnSalvar;
     @FXML private TextField txtBusca;
     @FXML private Label lblTotalAgendamentos;
 
@@ -92,59 +99,48 @@ public class AgendamentoController {
 
     @FXML
     private void carregarTudo() {
-        try {
-            cbCliente.setItems(FXCollections.observableArrayList(clienteService.listarClientes()));
-            cbBarbeiro.setItems(FXCollections.observableArrayList(barbeiroService.listarAtivos()));
-            cbServico.setItems(FXCollections.observableArrayList(servicoService.listarServicos()));
-
-            List<Agendamento> agendamentos = agendamentoService.listarAgendamentos();
-            listaMaster.setAll(agendamentos);
-
-            long ativos = agendamentos.stream()
+        Tarefas.executar(() -> new Dados(
+                clienteService.listarClientes(),
+                barbeiroService.listarAtivos(),
+                servicoService.listarServicos(),
+                agendamentoService.listarAgendamentos()), dados -> {
+            cbCliente.setItems(FXCollections.observableArrayList(dados.clientes()));
+            cbBarbeiro.setItems(FXCollections.observableArrayList(dados.barbeiros()));
+            cbServico.setItems(FXCollections.observableArrayList(dados.servicos()));
+            listaMaster.setAll(dados.agendamentos());
+            long ativos = dados.agendamentos().stream()
                     .filter(a -> a.getStatus() == StatusAgendamento.AGENDADO)
                     .count();
             lblTotalAgendamentos.setText(ativos + (ativos == 1 ? " agendado" : " agendados"));
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Carregar", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Carregar", erro), tabelaAgendamentos);
     }
 
     @FXML
     private void salvarAgendamento() {
-        try {
-            LocalDate data = dpData.getValue();
-            LocalTime hora = parseHora(txtHora.getText());
-            if (data == null || hora == null) {
-                mostrarAlerta(Alert.AlertType.WARNING, "Atenção", "Informe a data e um horário válido (ex: 14:30).");
-                return;
+        LocalDate data = dpData.getValue();
+        LocalTime hora = parseHora(txtHora.getText());
+        if (data == null || hora == null) {
+            mostrarAlerta(Alert.AlertType.WARNING, "Atenção", "Informe a data e um horário válido (ex: 14:30).");
+            return;
+        }
+        final LocalDateTime dataHora = LocalDateTime.of(data, hora);
+        final Agendamento emEdicao = agendamentoEmEdicao;
+        final Cliente cliente = cbCliente.getValue();
+        final Barbeiro barbeiro = cbBarbeiro.getValue();
+        final Servico servico = cbServico.getValue();
+        final String observacao = txtObservacao.getText();
+        Tarefas.executar(() -> {
+            if (emEdicao != null) {
+                agendamentoService.reagendar(emEdicao.getId(), cliente, barbeiro, servico, dataHora, observacao);
+                return "Agendamento atualizado com sucesso!";
             }
-            LocalDateTime dataHora = LocalDateTime.of(data, hora);
-
-            if (agendamentoEmEdicao != null) {
-                agendamentoService.reagendar(
-                        agendamentoEmEdicao.getId(),
-                        cbCliente.getValue(),
-                        cbBarbeiro.getValue(),
-                        cbServico.getValue(),
-                        dataHora,
-                        txtObservacao.getText()
-                );
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Agendamento atualizado com sucesso!");
-            } else {
-                agendamentoService.agendar(
-                        cbCliente.getValue(),
-                        cbBarbeiro.getValue(),
-                        cbServico.getValue(),
-                        dataHora,
-                        txtObservacao.getText()
-                );
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Agendamento realizado com sucesso!");
-            }
+            agendamentoService.agendar(cliente, barbeiro, servico, dataHora, observacao);
+            return "Agendamento realizado com sucesso!";
+        }, mensagem -> {
+            mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", mensagem);
             limparCampos();
             carregarTudo();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro no Agendamento", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro no Agendamento", erro), btnSalvar);
     }
 
     @FXML
@@ -170,13 +166,14 @@ public class AgendamentoController {
             mostrarAlerta(Alert.AlertType.WARNING, "Atenção", "Selecione um agendamento na tabela para concluir.");
             return;
         }
-        try {
-            agendamentoService.concluir(selecionado.getId());
+        final int id = selecionado.getId();
+        Tarefas.executar(() -> {
+            agendamentoService.concluir(id);
+            return null;
+        }, ok -> {
             carregarTudo();
             mostrarAlerta(Alert.AlertType.INFORMATION, "Concluído", "Atendimento marcado como concluído!");
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Não foi possível concluir", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Não foi possível concluir", erro), tabelaAgendamentos);
     }
 
     @FXML
@@ -193,12 +190,12 @@ public class AgendamentoController {
         if (confirmacao.showAndWait().filter(r -> r == ButtonType.OK).isEmpty()) {
             return;
         }
-        try {
-            agendamentoService.cancelar(selecionado.getId());
-            carregarTudo();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Cancelar", e.getMessage());
-        }
+        final int id = selecionado.getId();
+        Tarefas.executar(() -> {
+            agendamentoService.cancelar(id);
+            return null;
+        }, ok -> carregarTudo(),
+                erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Cancelar", erro), tabelaAgendamentos);
     }
 
     @FXML
@@ -215,13 +212,14 @@ public class AgendamentoController {
         if (confirmacao.showAndWait().filter(r -> r == ButtonType.OK).isEmpty()) {
             return;
         }
-        try {
-            agendamentoService.excluir(selecionado.getId());
+        final int id = selecionado.getId();
+        Tarefas.executar(() -> {
+            agendamentoService.excluir(id);
+            return null;
+        }, ok -> {
             limparCampos();
             carregarTudo();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", erro), tabelaAgendamentos);
     }
 
     @FXML

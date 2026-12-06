@@ -23,8 +23,18 @@ public class ServicoService {
     public static final int DURACAO_MINIMA = 5;
     public static final int DURACAO_MAXIMA = 240;
 
-    private final ServicoDAO servicoDAO = DAOFactory.criarServicoDAO();
-    private final AgendamentoDAO agendamentoDAO = DAOFactory.criarAgendamentoDAO();
+    private final ServicoDAO servicoDAO;
+    private final AgendamentoDAO agendamentoDAO;
+
+    public ServicoService() {
+        this(DAOFactory.criarServicoDAO(), DAOFactory.criarAgendamentoDAO());
+    }
+
+    /** Permite injetar DAOs (usado nos testes automatizados). */
+    public ServicoService(ServicoDAO servicoDAO, AgendamentoDAO agendamentoDAO) {
+        this.servicoDAO = servicoDAO;
+        this.agendamentoDAO = agendamentoDAO;
+    }
 
     /** Versão que recebe os textos crus dos TextFields. */
     public Servico cadastrarServico(String nome, String preco, String duracaoMinutos)
@@ -70,7 +80,7 @@ public class ServicoService {
 
     private void preencherValidando(Servico servico, String nome, BigDecimal preco, int duracao)
             throws RegraNegocioException, PersistenciaException {
-        String nomeOk = Validador.obrigatorio(nome, "Nome do serviço");
+        String nomeOk = Validador.obrigatorio(nome, 80, "Nome do serviço");
         if (preco == null || preco.compareTo(BigDecimal.ZERO) <= 0) {
             throw new RegraNegocioException("O preço deve ser maior que zero.");
         }

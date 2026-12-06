@@ -6,7 +6,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -20,12 +22,15 @@ public class ClienteController {
 
     @FXML private TextField txtNome;
     @FXML private TextField txtTelefone;
+    @FXML private TextField txtEmail;
+    @FXML private Button btnSalvar;
     @FXML private TextField txtBusca;
 
     @FXML private TableView<Cliente> tabelaClientes;
     @FXML private TableColumn<Cliente, Integer> colId;
     @FXML private TableColumn<Cliente, String> colNome;
     @FXML private TableColumn<Cliente, String> colTelefone;
+    @FXML private TableColumn<Cliente, String> colEmail;
 
     private final ClienteService clienteService = new ClienteService();
     private final ObservableList<Cliente> listaMaster = FXCollections.observableArrayList();
@@ -36,14 +41,20 @@ public class ClienteController {
         colId.setCellValueFactory(new PropertyValueFactory<>("id"));
         colNome.setCellValueFactory(new PropertyValueFactory<>("nome"));
         colTelefone.setCellValueFactory(new PropertyValueFactory<>("telefone"));
+        colEmail.setCellValueFactory(cell -> {
+            String email = cell.getValue().getEmail();
+            return new SimpleStringProperty(email == null || email.isBlank() ? "—" : email);
+        });
 
         FilteredList<Cliente> listaFiltrada = new FilteredList<>(listaMaster, p -> true);
         txtBusca.textProperty().addListener((obs, antigo, novo) -> {
             String termo = novo == null ? "" : novo.toLowerCase().trim();
             listaFiltrada.setPredicate(cliente -> {
                 if (termo.isEmpty()) return true;
+                String email = cliente.getEmail() == null ? "" : cliente.getEmail().toLowerCase();
                 return cliente.getNome().toLowerCase().contains(termo)
-                        || cliente.getTelefone().toLowerCase().contains(termo);
+                        || cliente.getTelefone().toLowerCase().contains(termo)
+                        || email.contains(termo);
             });
         });
 
@@ -53,31 +64,32 @@ public class ClienteController {
 
     @FXML
     private void salvarCliente() {
-        try {
-            if (clienteEmEdicao != null) {
-                clienteService.atualizarCliente(clienteEmEdicao.getId(), txtNome.getText(), txtTelefone.getText());
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Cliente atualizado com sucesso!");
-            } else {
-                clienteService.cadastrarCliente(txtNome.getText(), txtTelefone.getText());
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Cliente cadastrado com sucesso!");
+        // Lê os campos aqui (thread da tela); o acesso ao banco roda em segundo plano.
+        final Cliente emEdicao = clienteEmEdicao;
+        final String nome = txtNome.getText();
+        final String telefone = txtTelefone.getText();
+        final String email = txtEmail.getText();
+        Tarefas.executar(() -> {
+            if (emEdicao != null) {
+                clienteService.atualizarCliente(emEdicao.getId(), nome, telefone, email);
+                return "Cliente atualizado com sucesso!";
             }
+            clienteService.cadastrarCliente(nome, telefone, email);
+            return "Cliente cadastrado com sucesso!";
+        }, mensagem -> {
+            mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", mensagem);
             limparCampos();
             carregarClientes();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Salvar", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Salvar", erro), btnSalvar);
     }
 
     @FXML
     private void carregarClientes() {
-        try {
-            List<Cliente> clientes = clienteService.listarClientes();
+        Tarefas.executar(clienteService::listarClientes, clientes -> {
             listaMaster.setAll(clientes);
             int total = clientes.size();
             lblTotalClientes.setText(total + (total == 1 ? " cliente" : " clientes"));
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro de Consulta", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro de Consulta", erro), tabelaClientes);
     }
 
     @FXML
@@ -90,6 +102,7 @@ public class ClienteController {
         clienteEmEdicao = selecionado;
         txtNome.setText(selecionado.getNome());
         txtTelefone.setText(selecionado.getTelefone());
+        txtEmail.setText(selecionado.getEmail() == null ? "" : selecionado.getEmail());
     }
 
     @FXML
@@ -106,13 +119,14 @@ public class ClienteController {
         if (confirmacao.showAndWait().filter(r -> r == ButtonType.OK).isEmpty()) {
             return;
         }
-        try {
-            clienteService.excluirCliente(selecionado.getId());
+        final int id = selecionado.getId();
+        Tarefas.executar(() -> {
+            clienteService.excluirCliente(id);
+            return null;
+        }, ok -> {
             limparCampos();
             carregarClientes();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", erro), tabelaClientes);
     }
 
     @FXML
@@ -120,6 +134,7 @@ public class ClienteController {
         clienteEmEdicao = null;
         txtNome.clear();
         txtTelefone.clear();
+        txtEmail.clear();
         tabelaClientes.getSelectionModel().clearSelection();
     }
 

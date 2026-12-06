@@ -114,7 +114,7 @@
                            -fx-background-radius: 6;
                            -fx-padding: 9 18;
                            -fx-cursor: hand;"/>
-            <Button text="Confirmar Agendamento" onAction="#salvarAgendamento"
+            <Button fx:id="btnSalvar" text="Confirmar Agendamento" onAction="#salvarAgendamento"
                     style="-fx-background-color: #D4A54C;
                            -fx-text-fill: #141414;
                            -fx-font-weight: bold;

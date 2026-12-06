@@ -16,7 +16,7 @@ import java.sql.SQLException;
 public final class ConnectionFactory {
 
     private static final String URL = env("DB_URL",
-            "jdbc:mysql://localhost:3306/barbermanager?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Sao_Paulo");
+            "jdbc:mysql://localhost:3306/barbermanager?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Sao_Paulo&connectTimeout=5000");
     private static final String USUARIO = env("DB_USER", "root");
     private static final String SENHA = env("DB_PASSWORD", "");
 
@@ -25,6 +25,7 @@ public final class ConnectionFactory {
 
     public static Connection getConnection() throws ConexaoException {
         try {
+            DriverManager.setLoginTimeout(5);
             return DriverManager.getConnection(URL, USUARIO, SENHA);
         } catch (SQLException e) {
             throw new ConexaoException(

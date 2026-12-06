@@ -18,8 +18,18 @@ import java.util.List;
  */
 public class ClienteService {
 
-    private final ClienteDAO clienteDAO = DAOFactory.criarClienteDAO();
-    private final AgendamentoDAO agendamentoDAO = DAOFactory.criarAgendamentoDAO();
+    private final ClienteDAO clienteDAO;
+    private final AgendamentoDAO agendamentoDAO;
+
+    public ClienteService() {
+        this(DAOFactory.criarClienteDAO(), DAOFactory.criarAgendamentoDAO());
+    }
+
+    /** Permite injetar DAOs (usado nos testes automatizados). */
+    public ClienteService(ClienteDAO clienteDAO, AgendamentoDAO agendamentoDAO) {
+        this.clienteDAO = clienteDAO;
+        this.agendamentoDAO = agendamentoDAO;
+    }
 
     public Cliente cadastrarCliente(String nome, String telefone) throws RegraNegocioException, PersistenciaException {
         return cadastrarCliente(nome, telefone, null);
@@ -33,9 +43,10 @@ public class ClienteService {
         return cliente;
     }
 
+    /** Atualiza nome e telefone e preserva o e-mail já cadastrado. */
     public void atualizarCliente(int id, String nome, String telefone)
             throws RegraNegocioException, PersistenciaException {
-        atualizarCliente(id, nome, telefone, null);
+        atualizarCliente(id, nome, telefone, buscarPorId(id).getEmail());
     }
 
     public void atualizarCliente(int id, String nome, String telefone, String email)

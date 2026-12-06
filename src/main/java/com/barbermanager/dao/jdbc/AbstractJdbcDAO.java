@@ -14,6 +14,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Implementação base do CRUD em JDBC (padrão Template Method).
@@ -22,6 +24,8 @@ import java.util.Optional;
  * PersistenciaException com mensagem amigável.
  */
 public abstract class AbstractJdbcDAO<T extends Entidade> implements GenericDAO<T> {
+
+    private static final Logger LOGGER = Logger.getLogger(AbstractJdbcDAO.class.getName());
 
     // ---- O que cada DAO concreto precisa fornecer ----
     protected abstract String nomeEntidade();          // ex.: "cliente" (usado nas mensagens)
@@ -82,7 +86,10 @@ public abstract class AbstractJdbcDAO<T extends Entidade> implements GenericDAO<
         try (Connection conexao = ConnectionFactory.getConnection();
              PreparedStatement stmt = conexao.prepareStatement(sqlDelete())) {
             stmt.setInt(1, id);
-            stmt.executeUpdate();
+            if (stmt.executeUpdate() == 0) {
+                throw new PersistenciaException("Registro de " + nomeEntidade() + " não encontrado (id " + id
+                        + "). Ele pode já ter sido excluído.");
+            }
         } catch (SQLException e) {
             throw traduzir(e, "excluir");
         }
@@ -152,7 +159,10 @@ public abstract class AbstractJdbcDAO<T extends Entidade> implements GenericDAO<
         } else {
             mensagem = "Erro ao " + operacao + " " + nomeEntidade() + " no banco de dados.";
         }
-        return new PersistenciaException(mensagem + " (Detalhe técnico: " + e.getMessage() + ")", e);
+        // O detalhe técnico vai para o log; o usuário vê só a mensagem amigável.
+        LOGGER.log(Level.WARNING, "Falha ao " + operacao + " " + nomeEntidade()
+                + " [SQLState=" + e.getSQLState() + ", código=" + e.getErrorCode() + "]", e);
+        return new PersistenciaException(mensagem, e);
     }
 
     protected static void fecharSilenciosamente(AutoCloseable recurso) {
@@ -160,7 +170,7 @@ public abstract class AbstractJdbcDAO<T extends Entidade> implements GenericDAO<
         try {
             recurso.close();
         } catch (Exception e) {
-            System.err.println("Aviso: falha ao fechar recurso JDBC: " + e.getMessage());
+            LOGGER.log(Level.FINE, "Falha ao fechar recurso JDBC", e);
         }
     }
 }

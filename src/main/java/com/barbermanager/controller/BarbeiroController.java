@@ -8,6 +8,7 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
@@ -24,6 +25,7 @@ public class BarbeiroController {
     @FXML private TextField txtTelefone;
     @FXML private TextField txtEspecialidade;
     @FXML private CheckBox chkAtivo;
+    @FXML private Button btnSalvar;
     @FXML private TextField txtBusca;
     @FXML private Label lblTotalBarbeiros;
 
@@ -68,44 +70,33 @@ public class BarbeiroController {
 
     @FXML
     private void salvarBarbeiro() {
-        try {
-            if (barbeiroEmEdicao != null) {
-                barbeiroService.atualizarBarbeiro(
-                        barbeiroEmEdicao.getId(),
-                        txtNome.getText(),
-                        txtTelefone.getText(),
-                        txtEspecialidade.getText(),
-                        chkAtivo.isSelected()
-                );
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Barbeiro atualizado com sucesso!");
-            } else {
-                Barbeiro novo = barbeiroService.cadastrarBarbeiro(
-                        txtNome.getText(),
-                        txtTelefone.getText(),
-                        txtEspecialidade.getText()
-                );
-                if (!chkAtivo.isSelected()) {
-                    barbeiroService.alterarAtivo(novo.getId(), false);
-                }
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Barbeiro cadastrado com sucesso!");
+        final Barbeiro emEdicao = barbeiroEmEdicao;
+        final String nome = txtNome.getText();
+        final String telefone = txtTelefone.getText();
+        final String especialidade = txtEspecialidade.getText();
+        final boolean ativo = chkAtivo.isSelected();
+        Tarefas.executar(() -> {
+            if (emEdicao != null) {
+                barbeiroService.atualizarBarbeiro(emEdicao.getId(), nome, telefone, especialidade, ativo);
+                return "Barbeiro atualizado com sucesso!";
             }
+            // Cadastra já com o status escolhido, numa única gravação.
+            barbeiroService.cadastrarBarbeiro(nome, telefone, especialidade, ativo);
+            return "Barbeiro cadastrado com sucesso!";
+        }, mensagem -> {
+            mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", mensagem);
             limparCampos();
             carregarBarbeiros();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Salvar", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Salvar", erro), btnSalvar);
     }
 
     @FXML
     private void carregarBarbeiros() {
-        try {
-            List<Barbeiro> barbeiros = barbeiroService.listarBarbeiros();
+        Tarefas.executar(barbeiroService::listarBarbeiros, barbeiros -> {
             listaMaster.setAll(barbeiros);
             long ativos = barbeiros.stream().filter(Barbeiro::isAtivo).count();
             lblTotalBarbeiros.setText(ativos + " ativos / " + barbeiros.size() + " total");
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro de Consulta", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro de Consulta", erro), tabelaBarbeiros);
     }
 
     @FXML
@@ -129,12 +120,13 @@ public class BarbeiroController {
             mostrarAlerta(Alert.AlertType.WARNING, "Atenção", "Selecione um barbeiro na tabela para alterar o status.");
             return;
         }
-        try {
-            barbeiroService.alterarAtivo(selecionado.getId(), !selecionado.isAtivo());
-            carregarBarbeiros();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Alterar Status", e.getMessage());
-        }
+        final int id = selecionado.getId();
+        final boolean novoStatus = !selecionado.isAtivo();
+        Tarefas.executar(() -> {
+            barbeiroService.alterarAtivo(id, novoStatus);
+            return null;
+        }, ok -> carregarBarbeiros(),
+                erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Alterar Status", erro), tabelaBarbeiros);
     }
 
     @FXML
@@ -151,13 +143,14 @@ public class BarbeiroController {
         if (confirmacao.showAndWait().filter(r -> r == ButtonType.OK).isEmpty()) {
             return;
         }
-        try {
-            barbeiroService.excluirBarbeiro(selecionado.getId());
+        final int id = selecionado.getId();
+        Tarefas.executar(() -> {
+            barbeiroService.excluirBarbeiro(id);
+            return null;
+        }, ok -> {
             limparCampos();
             carregarBarbeiros();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", erro), tabelaBarbeiros);
     }
 
     @FXML

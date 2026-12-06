@@ -39,13 +39,37 @@ final class Validador {
         return digitos;
     }
 
-    /** E-mail é opcional; se vier preenchido, precisa ter formato válido. */
+    /** E-mail é opcional; se vier preenchido, precisa ter formato válido (até 120 caracteres). */
     static String emailOpcional(String valor) throws RegraNegocioException {
         if (valor == null || valor.isBlank()) return null;
         String email = valor.trim().toLowerCase();
         if (!EMAIL.matcher(email).matches()) {
             throw new RegraNegocioException("E-mail inválido.");
         }
+        if (email.length() > 120) {
+            throw new RegraNegocioException("O campo \"E-mail\" deve ter no máximo 120 caracteres.");
+        }
         return email;
+    }
+
+    /** Texto opcional: devolve null se vier vazio e recusa textos maiores que o limite da coluna no banco. */
+    static String textoOpcional(String valor, int maximo, String campo) throws RegraNegocioException {
+        if (valor == null || valor.isBlank()) return null;
+        String texto = valor.trim();
+        if (texto.length() > maximo) {
+            throw new RegraNegocioException("O campo \"" + campo + "\" deve ter no máximo " + maximo
+                    + " caracteres (atual: " + texto.length() + ").");
+        }
+        return texto;
+    }
+
+    /** Texto obrigatório com limite máximo de caracteres. */
+    static String obrigatorio(String valor, int maximo, String campo) throws RegraNegocioException {
+        String texto = obrigatorio(valor, campo);
+        if (texto.length() > maximo) {
+            throw new RegraNegocioException("O campo \"" + campo + "\" deve ter no máximo " + maximo
+                    + " caracteres (atual: " + texto.length() + ").");
+        }
+        return texto;
     }
 }

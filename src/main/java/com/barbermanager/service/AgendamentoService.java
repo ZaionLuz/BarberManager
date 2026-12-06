@@ -33,13 +33,22 @@ public class AgendamentoService {
     public static final LocalTime ABERTURA = LocalTime.of(8, 0);
     public static final LocalTime FECHAMENTO = LocalTime.of(20, 0);
 
-    private final AgendamentoDAO agendamentoDAO = DAOFactory.criarAgendamentoDAO();
+    private final AgendamentoDAO agendamentoDAO;
+
+    public AgendamentoService() {
+        this(DAOFactory.criarAgendamentoDAO());
+    }
+
+    /** Permite injetar o DAO (usado nos testes automatizados). */
+    public AgendamentoService(AgendamentoDAO agendamentoDAO) {
+        this.agendamentoDAO = agendamentoDAO;
+    }
 
     public Agendamento agendar(Cliente cliente, Barbeiro barbeiro, Servico servico,
                                LocalDateTime dataHora, String observacao)
             throws RegraNegocioException, PersistenciaException {
         Agendamento agendamento = new Agendamento(cliente, barbeiro, servico, dataHora);
-        agendamento.setObservacao(limpar(observacao));
+        agendamento.setObservacao(Validador.textoOpcional(observacao, 255, "Observação"));
         validar(agendamento);
         agendamentoDAO.inserir(agendamento);
         return agendamento;
@@ -64,7 +73,7 @@ public class AgendamentoService {
         agendamento.setBarbeiro(barbeiro);
         agendamento.setServico(servico);
         agendamento.setDataHora(dataHora);
-        agendamento.setObservacao(limpar(observacao));
+        agendamento.setObservacao(Validador.textoOpcional(observacao, 255, "Observação"));
         validar(agendamento);
         agendamentoDAO.atualizar(agendamento);
     }
@@ -153,7 +162,4 @@ public class AgendamentoService {
         }
     }
 
-    private static String limpar(String texto) {
-        return texto == null || texto.isBlank() ? null : texto.trim();
-    }
 }

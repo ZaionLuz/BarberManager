@@ -17,13 +17,29 @@ import java.util.List;
  */
 public class BarbeiroService {
 
-    private final BarbeiroDAO barbeiroDAO = DAOFactory.criarBarbeiroDAO();
-    private final AgendamentoDAO agendamentoDAO = DAOFactory.criarAgendamentoDAO();
+    private final BarbeiroDAO barbeiroDAO;
+    private final AgendamentoDAO agendamentoDAO;
+
+    public BarbeiroService() {
+        this(DAOFactory.criarBarbeiroDAO(), DAOFactory.criarAgendamentoDAO());
+    }
+
+    /** Permite injetar DAOs (usado nos testes automatizados). */
+    public BarbeiroService(BarbeiroDAO barbeiroDAO, AgendamentoDAO agendamentoDAO) {
+        this.barbeiroDAO = barbeiroDAO;
+        this.agendamentoDAO = agendamentoDAO;
+    }
 
     public Barbeiro cadastrarBarbeiro(String nome, String telefone, String especialidade)
             throws RegraNegocioException, PersistenciaException {
+        return cadastrarBarbeiro(nome, telefone, especialidade, true);
+    }
+
+    /** Cadastra já com o status desejado, em uma única gravação. */
+    public Barbeiro cadastrarBarbeiro(String nome, String telefone, String especialidade, boolean ativo)
+            throws RegraNegocioException, PersistenciaException {
         Barbeiro barbeiro = new Barbeiro();
-        barbeiro.setAtivo(true);
+        barbeiro.setAtivo(ativo);
         preencherValidando(barbeiro, nome, telefone, especialidade);
         barbeiroDAO.inserir(barbeiro);
         return barbeiro;
@@ -69,6 +85,6 @@ public class BarbeiroService {
             throws RegraNegocioException {
         barbeiro.setNome(Validador.nome(nome, "Nome"));
         barbeiro.setTelefone(Validador.telefone(telefone));
-        barbeiro.setEspecialidade(especialidade == null || especialidade.isBlank() ? null : especialidade.trim());
+        barbeiro.setEspecialidade(Validador.textoOpcional(especialidade, 80, "Especialidade"));
     }
 }

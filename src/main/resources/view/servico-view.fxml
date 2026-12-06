@@ -97,7 +97,7 @@
                            -fx-background-radius: 6;
                            -fx-padding: 9 18;
                            -fx-cursor: hand;"/>
-            <Button text="Salvar Serviço" onAction="#salvarServico"
+            <Button fx:id="btnSalvar" text="Salvar Serviço" onAction="#salvarServico"
                     style="-fx-background-color: #D4A54C;
                            -fx-text-fill: #141414;
                            -fx-font-weight: bold;

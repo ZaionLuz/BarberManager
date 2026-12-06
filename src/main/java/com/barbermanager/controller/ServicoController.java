@@ -8,6 +8,7 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -22,6 +23,7 @@ public class ServicoController {
     @FXML private TextField txtNome;
     @FXML private TextField txtPreco;
     @FXML private TextField txtDuracao;
+    @FXML private Button btnSalvar;
     @FXML private TextField txtBusca;
     @FXML private Label lblTotalServicos;
 
@@ -58,40 +60,31 @@ public class ServicoController {
 
     @FXML
     private void salvarServico() {
-        try {
-            if (servicoEmEdicao != null) {
-                servicoService.atualizarServico(
-                        servicoEmEdicao.getId(),
-                        txtNome.getText(),
-                        txtPreco.getText(),
-                        txtDuracao.getText()
-                );
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Serviço atualizado com sucesso!");
-            } else {
-                servicoService.cadastrarServico(
-                        txtNome.getText(),
-                        txtPreco.getText(),
-                        txtDuracao.getText()
-                );
-                mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", "Serviço cadastrado com sucesso!");
+        final Servico emEdicao = servicoEmEdicao;
+        final String nome = txtNome.getText();
+        final String preco = txtPreco.getText();
+        final String duracao = txtDuracao.getText();
+        Tarefas.executar(() -> {
+            if (emEdicao != null) {
+                servicoService.atualizarServico(emEdicao.getId(), nome, preco, duracao);
+                return "Serviço atualizado com sucesso!";
             }
+            servicoService.cadastrarServico(nome, preco, duracao);
+            return "Serviço cadastrado com sucesso!";
+        }, mensagem -> {
+            mostrarAlerta(Alert.AlertType.INFORMATION, "Sucesso", mensagem);
             limparCampos();
             carregarServicos();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Salvar", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Salvar", erro), btnSalvar);
     }
 
     @FXML
     private void carregarServicos() {
-        try {
-            List<Servico> servicos = servicoService.listarServicos();
+        Tarefas.executar(servicoService::listarServicos, servicos -> {
             listaMaster.setAll(servicos);
             int total = servicos.size();
             lblTotalServicos.setText(total + (total == 1 ? " serviço" : " serviços"));
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro de Consulta", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro de Consulta", erro), tabelaServicos);
     }
 
     @FXML
@@ -121,13 +114,14 @@ public class ServicoController {
         if (confirmacao.showAndWait().filter(r -> r == ButtonType.OK).isEmpty()) {
             return;
         }
-        try {
-            servicoService.excluirServico(selecionado.getId());
+        final int id = selecionado.getId();
+        Tarefas.executar(() -> {
+            servicoService.excluirServico(id);
+            return null;
+        }, ok -> {
             limparCampos();
             carregarServicos();
-        } catch (Exception e) {
-            mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", e.getMessage());
-        }
+        }, erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro ao Excluir", erro), tabelaServicos);
     }
 
     @FXML
