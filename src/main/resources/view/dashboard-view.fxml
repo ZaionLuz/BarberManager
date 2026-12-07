@@ -53,13 +53,15 @@
 
             <Button fx:id="btnAgendamentos" text="Agendamentos" maxWidth="Infinity" onAction="#abrirAgendamentos"/>
 
+            <Button fx:id="btnRelatorios" text="Relatórios" maxWidth="Infinity" onAction="#abrirRelatorios"/>
+
             <Region VBox.vgrow="ALWAYS"/>
 
             <!-- RODAPÉ DA SIDEBAR -->
             <VBox spacing="2"
                   style="-fx-background-color: #1D1D1D; -fx-padding: 12; -fx-background-radius: 8; -fx-border-color: #292929; -fx-border-radius: 8;">
-                <Label text="Banco Conectado"
-                       style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #D4A54C;"/>
+                <Label fx:id="lblStatusBanco" text="Verificando banco..."
+                       style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8A8A8A;"/>
                 <Label text="MySQL · barbermanager"
                        style="-fx-font-size: 11px; -fx-text-fill: #8A8A8A;"/>
             </VBox>

@@ -12,6 +12,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx"
+      stylesheets="@../css/tema.css"
       xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.barbermanager.controller.ClienteController"
       spacing="18">
@@ -152,6 +153,14 @@
         </TableView>
 
         <HBox spacing="10" alignment="CENTER_RIGHT">
+            <Button text="Ver Histórico" onAction="#verHistorico"
+                    style="-fx-background-color: #262626;
+                           -fx-text-fill: #D4A54C;
+                           -fx-border-color: #383838;
+                           -fx-border-radius: 6;
+                           -fx-background-radius: 6;
+                           -fx-padding: 8 16;
+                           -fx-cursor: hand;"/>
             <Button text="Editar Selecionado" onAction="#prepararEdicao"
                     style="-fx-background-color: #262626;
                            -fx-text-fill: #EAEAEA;

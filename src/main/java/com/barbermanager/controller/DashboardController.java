@@ -1,10 +1,12 @@
 package com.barbermanager.controller;
 
+import com.barbermanager.database.ConnectionFactory;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 
 import java.io.IOException;
@@ -38,10 +40,29 @@ public class DashboardController {
     @FXML private Button btnBarbeiros;
     @FXML private Button btnServicos;
     @FXML private Button btnAgendamentos;
+    @FXML private Button btnRelatorios;
+    @FXML private Label lblStatusBanco;
 
     @FXML
     public void initialize() {
         abrirClientes();
+        verificarBanco();
+    }
+
+    /** Mostra o estado real da conexão (antes o texto "Banco Conectado" era fixo, mesmo com o MySQL desligado). */
+    private void verificarBanco() {
+        Tarefas.executar(() -> {
+            try (var conexao = ConnectionFactory.getConnection()) {
+                return conexao.isValid(3);
+            }
+        }, ok -> {
+            lblStatusBanco.setText(ok ? "Banco conectado" : "Banco indisponível");
+            lblStatusBanco.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: "
+                    + (ok ? "#D4A54C" : "#FF9E9E") + ";");
+        }, erro -> {
+            lblStatusBanco.setText("Banco indisponível");
+            lblStatusBanco.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #FF9E9E;");
+        });
     }
 
     @FXML
@@ -68,8 +89,14 @@ public class DashboardController {
         carregarTela("/view/agendamento-view.fxml");
     }
 
+    @FXML
+    private void abrirRelatorios() {
+        destacarBotao(btnRelatorios);
+        carregarTela("/view/relatorio-view.fxml");
+    }
+
     private void destacarBotao(Button ativo) {
-        for (Button btn : List.of(btnClientes, btnBarbeiros, btnServicos, btnAgendamentos)) {
+        for (Button btn : List.of(btnClientes, btnBarbeiros, btnServicos, btnAgendamentos, btnRelatorios)) {
             btn.setStyle(btn == ativo ? ESTILO_ATIVO : ESTILO_INATIVO);
         }
     }

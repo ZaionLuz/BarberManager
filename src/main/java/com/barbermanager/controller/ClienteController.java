@@ -1,6 +1,7 @@
 package com.barbermanager.controller;
 
 import com.barbermanager.model.Cliente;
+import com.barbermanager.service.AgendamentoService;
 import com.barbermanager.service.ClienteService;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -33,6 +34,7 @@ public class ClienteController {
     @FXML private TableColumn<Cliente, String> colEmail;
 
     private final ClienteService clienteService = new ClienteService();
+    private final AgendamentoService agendamentoService = new AgendamentoService();
     private final ObservableList<Cliente> listaMaster = FXCollections.observableArrayList();
     private Cliente clienteEmEdicao = null;
 
@@ -103,6 +105,19 @@ public class ClienteController {
         txtNome.setText(selecionado.getNome());
         txtTelefone.setText(selecionado.getTelefone());
         txtEmail.setText(selecionado.getEmail() == null ? "" : selecionado.getEmail());
+    }
+
+    @FXML
+    private void verHistorico() {
+        Cliente selecionado = tabelaClientes.getSelectionModel().getSelectedItem();
+        if (selecionado == null) {
+            mostrarAlerta(Alert.AlertType.WARNING, "Atenção", "Selecione um cliente na tabela para ver o histórico.");
+            return;
+        }
+        final int id = selecionado.getId();
+        Tarefas.executar(() -> agendamentoService.historicoDoCliente(id),
+                historico -> HistoricoClienteDialog.abrir(selecionado, historico),
+                erro -> mostrarAlerta(Alert.AlertType.ERROR, "Erro de Consulta", erro), tabelaClientes);
     }
 
     @FXML

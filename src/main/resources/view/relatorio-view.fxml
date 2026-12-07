@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx"
+      stylesheets="@../css/tema.css"
+      xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.barbermanager.controller.RelatorioController"
+      spacing="18">
+
+    <!-- CABEÇALHO -->
+    <VBox spacing="4">
+        <Label text="Relatórios"
+               style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #F5F5F5;"/>
+        <Label text="Atendimentos e faturamento por período. O faturamento considera só atendimentos concluídos."
+               style="-fx-font-size: 13px; -fx-text-fill: #969696;"/>
+    </VBox>
+
+    <!-- FILTRO DE PERÍODO -->
+    <VBox spacing="14"
+          style="-fx-background-color: #181818; -fx-padding: 20; -fx-background-radius: 10;
+                 -fx-border-color: #2A2A2A; -fx-border-radius: 10;">
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Region prefWidth="3" prefHeight="16" style="-fx-background-color: #D4A54C;"/>
+            <Label text="Período" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #EAEAEA;"/>
+        </HBox>
+        <HBox spacing="16" alignment="BOTTOM_LEFT">
+            <VBox spacing="6" prefWidth="170">
+                <Label text="De" style="-fx-text-fill: #BDBDBD; -fx-font-size: 12px;"/>
+                <DatePicker fx:id="dpInicio" maxWidth="Infinity" promptText="dd/mm/aaaa"/>
+            </VBox>
+            <VBox spacing="6" prefWidth="170">
+                <Label text="Até" style="-fx-text-fill: #BDBDBD; -fx-font-size: 12px;"/>
+                <DatePicker fx:id="dpFim" maxWidth="Infinity" promptText="dd/mm/aaaa"/>
+            </VBox>
+            <Button text="Hoje" onAction="#periodoHoje"
+                    style="-fx-background-color: #262626;
+                           -fx-text-fill: #D4A54C;
+                           -fx-border-color: #383838;
+                           -fx-border-radius: 6;
+                           -fx-background-radius: 6;
+                           -fx-padding: 8 16;
+                           -fx-cursor: hand;"/>
+            <Button text="Últimos 7 dias" onAction="#periodo7Dias"
+                    style="-fx-background-color: #262626;
+                           -fx-text-fill: #D4A54C;
+                           -fx-border-color: #383838;
+                           -fx-border-radius: 6;
+                           -fx-background-radius: 6;
+                           -fx-padding: 8 16;
+                           -fx-cursor: hand;"/>
+            <Button text="Este mês" onAction="#periodoEsteMes"
+                    style="-fx-background-color: #262626;
+                           -fx-text-fill: #D4A54C;
+                           -fx-border-color: #383838;
+                           -fx-border-radius: 6;
+                           -fx-background-radius: 6;
+                           -fx-padding: 8 16;
+                           -fx-cursor: hand;"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnGerar" text="Gerar relatório" onAction="#gerar"
+                    style="-fx-background-color: #D4A54C;
+                           -fx-text-fill: #1A1A1A;
+                           -fx-font-weight: bold;
+                           -fx-background-radius: 6;
+                           -fx-padding: 9 20;
+                           -fx-cursor: hand;"/>
+        </HBox>
+        <Label fx:id="lblPeriodo" text="" style="-fx-font-size: 12px; -fx-text-fill: #8A8A8A;"/>
+    </VBox>
+
+    <!-- INDICADORES -->
+    <HBox spacing="14">
+        <VBox spacing="4" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+              style="-fx-background-color: #181818; -fx-border-color: #2B2B2B; -fx-border-radius: 8;
+                     -fx-background-radius: 8; -fx-padding: 14 18;">
+            <Label text="FATURAMENTO" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #8A8A8A;"/>
+            <Label fx:id="lblFaturamento" text="R$ 0,00" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #D4A54C;"/>
+        </VBox>
+        <VBox spacing="4" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+              style="-fx-background-color: #181818; -fx-border-color: #2B2B2B; -fx-border-radius: 8;
+                     -fx-background-radius: 8; -fx-padding: 14 18;">
+            <Label text="ATENDIMENTOS CONCLUÍDOS" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #8A8A8A;"/>
+            <Label fx:id="lblConcluidos" text="0" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #F5F5F5;"/>
+        </VBox>
+        <VBox spacing="4" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+              style="-fx-background-color: #181818; -fx-border-color: #2B2B2B; -fx-border-radius: 8;
+                     -fx-background-radius: 8; -fx-padding: 14 18;">
+            <Label text="TICKET MÉDIO" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #8A8A8A;"/>
+            <Label fx:id="lblTicketMedio" text="R$ 0,00" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #F5F5F5;"/>
+        </VBox>
+        <VBox spacing="4" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+              style="-fx-background-color: #181818; -fx-border-color: #2B2B2B; -fx-border-radius: 8;
+                     -fx-background-radius: 8; -fx-padding: 14 18;">
+            <Label text="AGENDADOS" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #8A8A8A;"/>
+            <Label fx:id="lblAgendados" text="0" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #F5F5F5;"/>
+        </VBox>
+        <VBox spacing="4" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+              style="-fx-background-color: #181818; -fx-border-color: #2B2B2B; -fx-border-radius: 8;
+                     -fx-background-radius: 8; -fx-padding: 14 18;">
+            <Label text="CANCELADOS" style="-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #8A8A8A;"/>
+            <Label fx:id="lblCancelados" text="0" style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #FF9E9E;"/>
+        </VBox>
+    </HBox>
+
+    <!-- DETALHAMENTO -->
+    <HBox spacing="16" VBox.vgrow="ALWAYS">
+            <VBox spacing="8" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <Label text="Por barbeiro" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #EAEAEA;"/>
+                <TableView fx:id="tabelaBarbeiros" VBox.vgrow="ALWAYS" prefHeight="260">
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                    </columnResizePolicy>
+                    <columns>
+                    <TableColumn fx:id="colBarbeiro" text="Barbeiro"/>
+                    <TableColumn fx:id="colBarbeiroAtend" text="Atend." minWidth="70" maxWidth="90"/>
+                    <TableColumn fx:id="colBarbeiroValor" text="Faturamento" minWidth="110" maxWidth="150"/>
+                    </columns>
+                </TableView>
+            </VBox>
+            <VBox spacing="8" HBox.hgrow="ALWAYS" maxWidth="Infinity">
+                <Label text="Por serviço" style="-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #EAEAEA;"/>
+                <TableView fx:id="tabelaServicos" VBox.vgrow="ALWAYS" prefHeight="260">
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                    </columnResizePolicy>
+                    <columns>
+                    <TableColumn fx:id="colServico" text="Serviço"/>
+                    <TableColumn fx:id="colServicoAtend" text="Atend." minWidth="70" maxWidth="90"/>
+                    <TableColumn fx:id="colServicoValor" text="Faturamento" minWidth="110" maxWidth="150"/>
+                    </columns>
+                </TableView>
+            </VBox>
+    </HBox>
+
+</VBox>

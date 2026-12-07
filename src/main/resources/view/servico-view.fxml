@@ -10,6 +10,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx"
+      stylesheets="@../css/tema.css"
       xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.barbermanager.controller.ServicoController"
       spacing="18">

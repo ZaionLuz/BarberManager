@@ -8,12 +8,13 @@ Aplicativo desktop para gestão de barbearia, feito em **Java 21 com JavaFX** e 
 
 | Módulo | O que permite |
 | --- | --- |
-| **Clientes** | Cadastrar, editar e excluir clientes, com telefone (DDD incluso) único e e-mail opcional |
+| **Clientes** | Cadastrar, editar e excluir clientes, com telefone (DDD incluso) único e e-mail opcional, e consultar o **histórico de atendimentos** de cada um (quantos, quanto gastou, último atendimento) |
 | **Barbeiros** | Cadastrar profissionais e especialidades, e **ativar ou inativar** quem atende |
 | **Serviços** | Montar o catálogo com preço e duração de cada serviço |
 | **Agendamentos** | Agendar atendimentos, cancelar, concluir e acompanhar os agendados ativos |
+| **Relatórios** | Faturamento, ticket médio e atendimentos de qualquer período, com detalhamento **por barbeiro** e **por serviço** |
 
-O sistema abre numa tela inicial e segue para um painel administrativo com a navegação entre os quatro módulos.
+O sistema abre numa tela inicial e segue para um painel administrativo com a navegação entre os módulos. O rodapé do painel mostra o estado real da conexão com o banco. O faturamento dos relatórios considera apenas atendimentos **concluídos**.
 
 ## Regras de negócio
 
@@ -102,7 +103,7 @@ Requisitos: **JDK 21**, **Maven** e **MySQL 8+**.
    mysql -u root -p < database/dados-exemplo.sql   # opcional
    ```
 
-2. A conexão usa `localhost:3306`, o banco `barbermanager` e o usuário `root` com senha vazia. Para mudar, defina as variáveis de ambiente `DB_URL`, `DB_USER` e `DB_PASSWORD`. Por exemplo, a senha:
+2. Configure a conexão. Sem nenhuma configuração, o sistema usa `localhost:3306`, o banco `barbermanager` e o usuário `root` sem senha, o que serve **apenas para desenvolvimento** (o log avisa quando isso acontece). Para uso real, copie `barbermanager.properties.example` para `barbermanager.properties` (arquivo ignorado pelo Git, a senha nunca vai para o repositório) e preencha `db.url`, `db.user` e `db.password`. Se preferir, use variáveis de ambiente, que têm prioridade sobre o arquivo:
 
    ```bash
    export DB_PASSWORD="sua_senha"          # Linux/macOS
@@ -127,6 +128,9 @@ mvn test
 
 - Erros esperados (dado inválido, horário ocupado, registro em uso) viram mensagens claras para o usuário, sem detalhes técnicos de SQL.
 - Falhas inesperadas e detalhes técnicos de banco vão para o log; a tela mostra uma mensagem genérica.
+- O log também é gravado em arquivo (`logs/barbermanager-0.log`, com rotação de 1 MB e até 5 arquivos). A senha do banco nunca é registrada.
+- Se a tela inicial não carregar, o usuário recebe um aviso claro em vez de uma janela que simplesmente não abre.
+- **Sem horário duplicado:** a checagem de conflito e a gravação do agendamento acontecem na mesma transação, com o barbeiro travado no banco. Mesmo com duas máquinas agendando ao mesmo tempo, só uma consegue o horário; a outra recebe a mensagem de conflito.
 - Todo acesso ao banco roda em segundo plano, com o botão bloqueado durante a operação, então a janela não congela se o MySQL estiver lento ou desligado (a conexão desiste em 5 segundos).
 
 ## Tecnologias
