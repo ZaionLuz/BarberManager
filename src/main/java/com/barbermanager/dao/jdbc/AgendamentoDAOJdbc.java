@@ -13,10 +13,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * DAO de agendamento. Faz JOIN com cliente, barbeiro e serviço para devolver
@@ -99,17 +102,126 @@ public class AgendamentoDAOJdbc extends AbstractJdbcDAO<Agendamento> implements 
     @Override
     public boolean existeConflito(int barbeiroId, LocalDateTime inicio, LocalDateTime fim, int ignorarId)
             throws PersistenciaException {
-        String sql = """
-                SELECT 1
-                  FROM agendamento a
-                  JOIN servico s ON s.id = a.servico_id
-                 WHERE a.barbeiro_id = ?
-                   AND a.status = 'AGENDADO'
-                   AND a.id <> ?
-                   AND a.data_hora < ?
-                   AND DATE_ADD(a.data_hora, INTERVAL s.duracao_minutos MINUTE) > ?
-                 LIMIT 1""";
-        return existe(sql, barbeiroId, ignorarId, Timestamp.valueOf(fim), Timestamp.valueOf(inicio));
+        return existe(SQL_CONFLITO, barbeiroId, ignorarId, Timestamp.valueOf(fim), Timestamp.valueOf(inicio));
+    }
+
+    private static final String SQL_CONFLITO = """
+            SELECT 1
+              FROM agendamento a
+              JOIN servico s ON s.id = a.servico_id
+             WHERE a.barbeiro_id = ?
+               AND a.status = 'AGENDADO'
+               AND a.id <> ?
+               AND a.data_hora < ?
+               AND DATE_ADD(a.data_hora, INTERVAL s.duracao_minutos MINUTE) > ?
+             LIMIT 1""";
+
+    @Override
+    public boolean inserirSeHorarioLivre(Agendamento agendamento) throws PersistenciaException {
+        return gravarSeHorarioLivre(agendamento, true);
+    }
+
+    @Override
+    public boolean atualizarSeHorarioLivre(Agendamento agendamento) throws PersistenciaException {
+        return gravarSeHorarioLivre(agendamento, false);
+    }
+
+    /**
+     * Transação: (1) trava a linha do barbeiro com SELECT ... FOR UPDATE, o que faz qualquer outra gravação
+     * para o mesmo barbeiro esperar; (2) confere o conflito já com a trava; (3) grava; (4) confirma.
+     * Se algo falhar, a transação inteira é desfeita.
+     */
+    private boolean gravarSeHorarioLivre(Agendamento a, boolean inserir) throws PersistenciaException {
+        String operacao = inserir ? "inserir" : "atualizar";
+        try (Connection conexao = ConnectionFactory.getConnection()) {
+            conexao.setAutoCommit(false);
+            try {
+                travarBarbeiro(conexao, a.getBarbeiro().getId());
+                if (a.getStatus() == StatusAgendamento.AGENDADO && conflitoNaTransacao(conexao, a)) {
+                    conexao.rollback();
+                    return false;
+                }
+                if (inserir) {
+                    inserirNaTransacao(conexao, a);
+                } else {
+                    atualizarNaTransacao(conexao, a);
+                }
+                conexao.commit();
+                return true;
+            } catch (SQLException e) {
+                reverter(conexao);
+                throw traduzir(e, operacao);
+            } catch (PersistenciaException | RuntimeException e) {
+                reverter(conexao);
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw traduzir(e, operacao);
+        }
+    }
+
+    private void travarBarbeiro(Connection conexao, int barbeiroId) throws SQLException, PersistenciaException {
+        try (PreparedStatement stmt = conexao.prepareStatement("SELECT id FROM barbeiro WHERE id = ? FOR UPDATE")) {
+            stmt.setInt(1, barbeiroId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) {
+                    throw new PersistenciaException("Barbeiro não encontrado (id " + barbeiroId
+                            + "). Ele pode ter sido excluído.");
+                }
+            }
+        }
+    }
+
+    private boolean conflitoNaTransacao(Connection conexao, Agendamento a) throws SQLException {
+        try (PreparedStatement stmt = conexao.prepareStatement(SQL_CONFLITO)) {
+            definirParametros(stmt, a.getBarbeiro().getId(), a.getId(),
+                    Timestamp.valueOf(a.getDataHoraFim()), Timestamp.valueOf(a.getDataHora()));
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private void inserirNaTransacao(Connection conexao, Agendamento a) throws SQLException {
+        try (PreparedStatement stmt = conexao.prepareStatement(sqlInsert(), Statement.RETURN_GENERATED_KEYS)) {
+            preencher(stmt, a);
+            stmt.executeUpdate();
+            try (ResultSet chaves = stmt.getGeneratedKeys()) {
+                if (chaves.next()) {
+                    a.setId(chaves.getInt(1));
+                }
+            }
+        }
+    }
+
+    private void atualizarNaTransacao(Connection conexao, Agendamento a) throws SQLException, PersistenciaException {
+        try (PreparedStatement stmt = conexao.prepareStatement(sqlUpdate())) {
+            int proximo = preencher(stmt, a);
+            stmt.setInt(proximo, a.getId());
+            if (stmt.executeUpdate() == 0) {
+                throw new PersistenciaException("Registro de agendamento não encontrado (id " + a.getId()
+                        + "). Ele pode ter sido excluído.");
+            }
+        }
+    }
+
+    private static void reverter(Connection conexao) {
+        try {
+            conexao.rollback();
+        } catch (SQLException e) {
+            Logger.getLogger(AgendamentoDAOJdbc.class.getName()).log(Level.WARNING, "Falha ao desfazer a transação", e);
+        }
+    }
+
+    @Override
+    public List<Agendamento> listarPorPeriodo(LocalDate inicio, LocalDate fim) throws PersistenciaException {
+        return consultar(SELECT_COMPLETO + " WHERE a.data_hora >= ? AND a.data_hora < ? ORDER BY a.data_hora",
+                Timestamp.valueOf(inicio.atStartOfDay()), Timestamp.valueOf(fim.plusDays(1).atStartOfDay()));
+    }
+
+    @Override
+    public List<Agendamento> listarPorCliente(int clienteId) throws PersistenciaException {
+        return consultar(SELECT_COMPLETO + " WHERE c.id = ? ORDER BY a.data_hora DESC", clienteId);
     }
 
     @Override

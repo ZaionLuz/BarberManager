@@ -149,4 +149,30 @@ class AgendamentoServiceTest {
     void agendamentoInexistenteGeraMensagemDeRegraDeNegocio() {
         assertThrows(RegraNegocioException.class, () -> service.cancelar(999));
     }
+
+    @Test
+    void gravacaoAtomicaRecusaHorarioQueFoiOcupadoNoMeioDoCaminho() throws Exception {
+        // Simula a corrida entre duas máquinas: a checagem prévia passa, mas outro agendamento
+        // entra antes da gravação. A gravação atômica precisa recusar.
+        LocalDateTime nove = proximo(DayOfWeek.TUESDAY, 9, 0);
+        boolean[] primeiraConsulta = {true};
+        DaosEmMemoria.Agendamentos corrida = new DaosEmMemoria.Agendamentos() {
+            @Override
+            public boolean existeConflito(int barbeiroId, LocalDateTime inicio, LocalDateTime fim, int ignorarId) {
+                if (primeiraConsulta[0]) { // só a checagem prévia do service "não vê" o outro agendamento
+                    primeiraConsulta[0] = false;
+                    return false;
+                }
+                return super.existeConflito(barbeiroId, inicio, fim, ignorarId);
+            }
+        };
+        Agendamento outro = new Agendamento(cliente, carlos, corte, nove);
+        corrida.dados.put(99, comId(outro, 99));
+        AgendamentoService servico = new AgendamentoService(corrida);
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                () -> servico.agendar(cliente, carlos, corte, nove, null));
+        assertEquals(true, erro.getMessage().contains("já possui um agendamento nesse horário"));
+        assertEquals(1, corrida.dados.size()); // nada foi gravado
+    }
 }

@@ -107,6 +107,40 @@ final class DaosEmMemoria {
         }
 
         @Override
+        public boolean inserirSeHorarioLivre(Agendamento a) {
+            if (a.getStatus() == StatusAgendamento.AGENDADO
+                    && existeConflito(a.getBarbeiro().getId(), a.getDataHora(), a.getDataHoraFim(), a.getId())) {
+                return false;
+            }
+            inserir(a);
+            return true;
+        }
+
+        @Override
+        public boolean atualizarSeHorarioLivre(Agendamento a) {
+            if (a.getStatus() == StatusAgendamento.AGENDADO
+                    && existeConflito(a.getBarbeiro().getId(), a.getDataHora(), a.getDataHoraFim(), a.getId())) {
+                return false;
+            }
+            atualizar(a);
+            return true;
+        }
+
+        @Override
+        public List<Agendamento> listarPorPeriodo(LocalDate inicio, LocalDate fim) {
+            return dados.values().stream()
+                    .filter(a -> !a.getDataHora().toLocalDate().isBefore(inicio)
+                            && !a.getDataHora().toLocalDate().isAfter(fim))
+                    .sorted(java.util.Comparator.comparing(Agendamento::getDataHora)).toList();
+        }
+
+        @Override
+        public List<Agendamento> listarPorCliente(int clienteId) {
+            return dados.values().stream().filter(a -> a.getCliente().getId() == clienteId)
+                    .sorted(java.util.Comparator.comparing(Agendamento::getDataHora).reversed()).toList();
+        }
+
+        @Override
         public void atualizarStatus(int id, StatusAgendamento status) {
             dados.get(id).setStatus(status);
         }

@@ -10,6 +10,7 @@ import com.barbermanager.model.Cliente;
 import com.barbermanager.model.Servico;
 import com.barbermanager.model.StatusAgendamento;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -50,7 +51,11 @@ public class AgendamentoService {
         Agendamento agendamento = new Agendamento(cliente, barbeiro, servico, dataHora);
         agendamento.setObservacao(Validador.textoOpcional(observacao, 255, "Observação"));
         validar(agendamento);
-        agendamentoDAO.inserir(agendamento);
+        // A checagem de conflito acima dá a resposta rápida; esta gravação atômica garante que,
+        // mesmo com duas pessoas agendando ao mesmo tempo, o horário não seja reservado duas vezes.
+        if (!agendamentoDAO.inserirSeHorarioLivre(agendamento)) {
+            throw conflito(agendamento);
+        }
         return agendamento;
     }
 
@@ -75,7 +80,9 @@ public class AgendamentoService {
         agendamento.setDataHora(dataHora);
         agendamento.setObservacao(Validador.textoOpcional(observacao, 255, "Observação"));
         validar(agendamento);
-        agendamentoDAO.atualizar(agendamento);
+        if (!agendamentoDAO.atualizarSeHorarioLivre(agendamento)) {
+            throw conflito(agendamento);
+        }
     }
 
     public void cancelar(int id) throws RegraNegocioException, PersistenciaException {
@@ -114,6 +121,35 @@ public class AgendamentoService {
         return agendamentoDAO.listarPorBarbeiro(barbeiroId);
     }
 
+    /** Resumo e lista de atendimentos de um cliente, do mais recente para o mais antigo. */
+    public HistoricoCliente historicoDoCliente(int clienteId) throws PersistenciaException {
+        List<Agendamento> lista = agendamentoDAO.listarPorCliente(clienteId);
+        int concluidos = 0;
+        int cancelados = 0;
+        int agendados = 0;
+        BigDecimal totalGasto = BigDecimal.ZERO;
+        LocalDateTime ultimo = null;
+        for (Agendamento a : lista) {
+            switch (a.getStatus()) {
+                case CONCLUIDO -> {
+                    concluidos++;
+                    totalGasto = totalGasto.add(a.getServico().getPreco());
+                    if (ultimo == null || a.getDataHora().isAfter(ultimo)) {
+                        ultimo = a.getDataHora();
+                    }
+                }
+                case CANCELADO -> cancelados++;
+                case AGENDADO -> agendados++;
+            }
+        }
+        return new HistoricoCliente(lista, concluidos, cancelados, agendados, totalGasto, ultimo);
+    }
+
+    /** Dados do histórico de um cliente. */
+    public record HistoricoCliente(List<Agendamento> agendamentos, int concluidos, int cancelados, int agendados,
+                                   BigDecimal totalGasto, LocalDateTime ultimoAtendimento) {
+    }
+
     // ---------------------------------------------------------------------
 
     private void validar(Agendamento a) throws RegraNegocioException, PersistenciaException {
@@ -150,9 +186,13 @@ public class AgendamentoService {
                     + FECHAMENTO + ". Este serviço dura " + a.getServico().getDuracaoMinutos() + " minutos.");
         }
         if (agendamentoDAO.existeConflito(a.getBarbeiro().getId(), inicio, fim, a.getId())) {
-            throw new RegraNegocioException("O barbeiro " + a.getBarbeiro().getNome()
-                    + " já possui um agendamento nesse horário.");
+            throw conflito(a);
         }
+    }
+
+    private static RegraNegocioException conflito(Agendamento a) {
+        return new RegraNegocioException("O barbeiro " + a.getBarbeiro().getNome()
+                + " já possui um agendamento nesse horário.");
     }
 
     private void exigirStatusAgendado(Agendamento a, String acao) throws RegraNegocioException {
