@@ -51,3 +51,7 @@ Thumbs.db
 .idea/
 *.iml
 .vscode/
+
+# Configuração local (contém a senha do banco) e logs
+barbermanager.properties
+logs/

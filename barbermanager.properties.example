@@ -1,0 +1,7 @@
+# Copie este arquivo para "barbermanager.properties" (na mesma pasta de onde o programa é executado)
+# e ajuste os valores. O arquivo barbermanager.properties é ignorado pelo Git: a senha nunca vai para o repositório.
+# Alternativa: usar as variáveis de ambiente DB_URL, DB_USER e DB_PASSWORD (têm prioridade sobre este arquivo).
+
+db.url=jdbc:mysql://localhost:3306/barbermanager?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Sao_Paulo&connectTimeout=5000
+db.user=barbermanager
+db.password=troque-por-uma-senha-forte
