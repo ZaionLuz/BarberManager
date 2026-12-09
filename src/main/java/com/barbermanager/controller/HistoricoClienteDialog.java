@@ -48,7 +48,7 @@ final class HistoricoClienteDialog {
         tabela.getColumns().add(coluna("Data e hora", 150, a -> a.getDataHora().format(DATA_HORA)));
         tabela.getColumns().add(coluna("Serviço", 170, a -> a.getServico().getNome()));
         tabela.getColumns().add(coluna("Barbeiro", 150, a -> a.getBarbeiro().getNome()));
-        tabela.getColumns().add(coluna("Valor", 90, a -> a.getServico().getPrecoFormatado()));
+        tabela.getColumns().add(coluna("Valor", 90, a -> a.getValor() == null ? "" : java.text.NumberFormat.getCurrencyInstance(java.util.Locale.of("pt", "BR")).format(a.getValor())));
         tabela.getColumns().add(coluna("Status", 100, a -> a.getStatus().getRotulo()));
         tabela.getItems().setAll(historico.agendamentos());
         tabela.setPlaceholder(new Label("Este cliente ainda não tem atendimentos."));

@@ -28,7 +28,7 @@ import java.util.logging.Logger;
 public class AgendamentoDAOJdbc extends AbstractJdbcDAO<Agendamento> implements AgendamentoDAO {
 
     private static final String SELECT_COMPLETO = """
-            SELECT a.id, a.data_hora, a.status, a.observacao,
+            SELECT a.id, a.data_hora, a.status, a.observacao, COALESCE(a.valor, s.preco) AS valor,
                    c.id AS cliente_id, c.nome AS cliente_nome, c.telefone AS cliente_telefone, c.email AS cliente_email,
                    b.id AS barbeiro_id, b.nome AS barbeiro_nome, b.telefone AS barbeiro_telefone,
                    b.especialidade AS barbeiro_especialidade, b.ativo AS barbeiro_ativo,
@@ -41,10 +41,10 @@ public class AgendamentoDAOJdbc extends AbstractJdbcDAO<Agendamento> implements 
 
     @Override protected String nomeEntidade() { return "agendamento"; }
     @Override protected String sqlInsert() {
-        return "INSERT INTO agendamento (cliente_id, barbeiro_id, servico_id, data_hora, status, observacao) VALUES (?, ?, ?, ?, ?, ?)";
+        return "INSERT INTO agendamento (cliente_id, barbeiro_id, servico_id, data_hora, status, observacao, valor) VALUES (?, ?, ?, ?, ?, ?, ?)";
     }
     @Override protected String sqlUpdate() {
-        return "UPDATE agendamento SET cliente_id = ?, barbeiro_id = ?, servico_id = ?, data_hora = ?, status = ?, observacao = ? WHERE id = ?";
+        return "UPDATE agendamento SET cliente_id = ?, barbeiro_id = ?, servico_id = ?, data_hora = ?, status = ?, observacao = ?, valor = ? WHERE id = ?";
     }
     @Override protected String sqlDelete() { return "DELETE FROM agendamento WHERE id = ?"; }
     @Override protected String sqlSelectTodos() { return SELECT_COMPLETO; }
@@ -70,6 +70,7 @@ public class AgendamentoDAOJdbc extends AbstractJdbcDAO<Agendamento> implements 
         a.setId(rs.getInt("id"));
         a.setStatus(StatusAgendamento.valueOf(rs.getString("status")));
         a.setObservacao(rs.getString("observacao"));
+        a.setValor(rs.getBigDecimal("valor"));
         return a;
     }
 
@@ -81,7 +82,8 @@ public class AgendamentoDAOJdbc extends AbstractJdbcDAO<Agendamento> implements 
         stmt.setTimestamp(4, Timestamp.valueOf(a.getDataHora()));
         stmt.setString(5, a.getStatus().name());
         stmt.setString(6, a.getObservacao());
-        return 7;
+        stmt.setBigDecimal(7, a.getValor());
+        return 8;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.barbermanager.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -13,6 +14,8 @@ public class Agendamento extends Entidade {
     private LocalDateTime dataHora;
     private StatusAgendamento status = StatusAgendamento.AGENDADO;
     private String observacao;
+    /** Preço cobrado, congelado no momento do agendamento (não muda se o serviço for reajustado). */
+    private BigDecimal valor;
 
     public Agendamento() {
     }
@@ -47,6 +50,13 @@ public class Agendamento extends Entidade {
 
     public String getObservacao() { return observacao; }
     public void setObservacao(String observacao) { this.observacao = observacao; }
+
+    /** Valor cobrado; se ainda não foi registrado, usa o preço atual do serviço. */
+    public BigDecimal getValor() {
+        if (valor != null) return valor;
+        return servico == null ? null : servico.getPreco();
+    }
+    public void setValor(BigDecimal valor) { this.valor = valor; }
 
     // Getters "achatados" para facilitar o uso em TableView com PropertyValueFactory
     public String getNomeCliente() { return cliente == null ? "" : cliente.getNome(); }

@@ -66,7 +66,7 @@ public class RelatorioService {
                 cancelados++;
             } else if (status == StatusAgendamento.CONCLUIDO) {
                 concluidos++;
-                BigDecimal valor = a.getServico().getPreco();
+                BigDecimal valor = a.getValor();
                 faturamento = faturamento.add(valor);
                 porBarbeiro.computeIfAbsent(a.getBarbeiro().getNome(), k -> new Acumulador()).somar(valor);
                 porServico.computeIfAbsent(a.getServico().getNome(), k -> new Acumulador()).somar(valor);

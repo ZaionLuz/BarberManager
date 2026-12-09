@@ -25,6 +25,7 @@ As regras ficam na camada de serviço e valem para qualquer tela que use o siste
 - **Clientes:** nome de 3 a 100 caracteres, telefone com 10 ou 11 dígitos sem repetição e e-mail opcional com formato válido.
 - **Serviços:** nome único, preço maior que zero (aceita `35`, `35,50` ou `35.50`) e duração entre 5 e 240 minutos.
 - **Integridade:** cliente ou serviço que já tem agendamentos não é excluído, e barbeiro com histórico é **inativado** em vez de apagado, para preservar o histórico.
+- **Histórico financeiro:** o preço do serviço fica registrado no agendamento, então reajustar um serviço não altera o faturamento passado, e atendimento concluído não pode ser excluído.
 
 ## Arquitetura
 

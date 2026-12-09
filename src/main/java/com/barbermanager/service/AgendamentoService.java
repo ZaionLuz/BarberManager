@@ -27,7 +27,9 @@ import java.util.List;
  *  - o barbeiro não pode ter dois agendamentos ativos no mesmo horário
  *    (considerando a duração de cada serviço);
  *  - só agendamentos com status AGENDADO podem ser editados, cancelados ou concluídos;
- *  - não pode concluir um atendimento que ainda não começou.
+ *  - não pode concluir um atendimento que ainda não começou;
+ *  - atendimento concluído não pode ser excluído (preserva o faturamento);
+ *  - o preço do serviço fica registrado no agendamento.
  */
 public class AgendamentoService {
 
@@ -51,6 +53,7 @@ public class AgendamentoService {
         Agendamento agendamento = new Agendamento(cliente, barbeiro, servico, dataHora);
         agendamento.setObservacao(Validador.textoOpcional(observacao, 255, "Observação"));
         validar(agendamento);
+        agendamento.setValor(servico.getPreco());
         // A checagem de conflito acima dá a resposta rápida; esta gravação atômica garante que,
         // mesmo com duas pessoas agendando ao mesmo tempo, o horário não seja reservado duas vezes.
         if (!agendamentoDAO.inserirSeHorarioLivre(agendamento)) {
@@ -80,6 +83,7 @@ public class AgendamentoService {
         agendamento.setDataHora(dataHora);
         agendamento.setObservacao(Validador.textoOpcional(observacao, 255, "Observação"));
         validar(agendamento);
+        agendamento.setValor(servico.getPreco());
         if (!agendamentoDAO.atualizarSeHorarioLivre(agendamento)) {
             throw conflito(agendamento);
         }
@@ -100,7 +104,11 @@ public class AgendamentoService {
         agendamentoDAO.atualizarStatus(id, StatusAgendamento.CONCLUIDO);
     }
 
-    public void excluir(int id) throws PersistenciaException {
+    public void excluir(int id) throws RegraNegocioException, PersistenciaException {
+        Agendamento agendamento = buscarPorId(id);
+        if (agendamento.getStatus() == StatusAgendamento.CONCLUIDO) {
+            throw new RegraNegocioException("Atendimento concluído não pode ser excluído: ele faz parte do faturamento.");
+        }
         agendamentoDAO.excluir(id);
     }
 
@@ -133,7 +141,7 @@ public class AgendamentoService {
             switch (a.getStatus()) {
                 case CONCLUIDO -> {
                     concluidos++;
-                    totalGasto = totalGasto.add(a.getServico().getPreco());
+                    totalGasto = totalGasto.add(a.getValor());
                     if (ultimo == null || a.getDataHora().isAfter(ultimo)) {
                         ultimo = a.getDataHora();
                     }

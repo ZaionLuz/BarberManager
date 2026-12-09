@@ -140,6 +140,25 @@ class AgendamentoServiceTest {
     }
 
     @Test
+    void precoFicaCongeladoNoAgendamento() throws Exception {
+        Agendamento a = service.agendar(cliente, carlos, corte, proximo(DayOfWeek.TUESDAY, 9, 0), null);
+        corte.setPreco(new BigDecimal("40.00"));
+        assertEquals(new BigDecimal("35.00"), a.getValor());
+    }
+
+    @Test
+    void atendimentoConcluidoNaoPodeSerExcluido() throws Exception {
+        Agendamento a = service.agendar(cliente, carlos, corte, proximo(DayOfWeek.TUESDAY, 9, 0), null);
+        a.setStatus(StatusAgendamento.CONCLUIDO);
+        assertThrows(RegraNegocioException.class, () -> service.excluir(a.getId()));
+
+        Agendamento b = service.agendar(cliente, carlos, corte, proximo(DayOfWeek.TUESDAY, 11, 0), null);
+        service.cancelar(b.getId());
+        service.excluir(b.getId());
+        assertThrows(RegraNegocioException.class, () -> service.buscarPorId(b.getId()));
+    }
+
+    @Test
     void observacaoLongaDemaisEhRecusadaAntesDoBanco() {
         assertThrows(RegraNegocioException.class, () -> service.agendar(
                 cliente, carlos, corte, proximo(DayOfWeek.TUESDAY, 9, 0), "x".repeat(256)));
